@@ -1,6 +1,5 @@
 name: Render penjaga-bendungan
 
-
 on:
   workflow_dispatch:
     inputs:
@@ -9,7 +8,6 @@ on:
         type: choice
         options: [test, full]
         default: test
-
 
 jobs:
   test:
@@ -39,7 +37,6 @@ jobs:
           path: out/penjaga-bendungan-test.mp4
           retention-days: 7
 
-
   chunk:
     if: inputs.mode == 'full'
     runs-on: ubuntu-24.04
@@ -65,3 +62,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Chrome Headless Shell
+        run: npx remotion browser ensure
+      - name: Render chunk ${{ matrix.chunk }} frames ${{ matrix.frames }}
+        env:
+          VIDEO: 33_penjaga_bendungan
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts Video out/penjaga-bendungan-${{ matrix.chunk }}.mp4 --frames=${{ matrix.frames }} --codec=h264 --crf=16 --concurrency=4
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: penjaga-bendungan-${{ matrix.chunk }}
+          path: out/penjaga-bendungan-${{ matrix.chunk }}.mp4
+          retention-days: 7
