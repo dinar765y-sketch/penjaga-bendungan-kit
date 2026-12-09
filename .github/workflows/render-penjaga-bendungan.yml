@@ -1,0 +1,81 @@
+name: Render penjaga-bendungan
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test (dissolve frames) or full (12 chunks)"
+        type: choice
+        options: [test, full]
+        default: test
+
+jobs:
+  test:
+    if: inputs.mode == 'test'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Chrome Headless Shell
+        run: npx remotion browser ensure
+      - name: Test render dissolve frames 350-366
+        env:
+          VIDEO: 33_penjaga_bendungan
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts Main out/penjaga-bendungan-test.mp4 --frames=350-366 --codec=h264 --crf=16 --concurrency=4
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: penjaga-bendungan-test
+          path: out/penjaga-bendungan-test.mp4
+          retention-days: 7
+
+  chunk:
+    if: inputs.mode == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { chunk: c01, frames: "0-148" }
+          - { chunk: c02, frames: "149-297" }
+          - { chunk: c03, frames: "298-446" }
+          - { chunk: c04, frames: "447-595" }
+          - { chunk: c05, frames: "596-744" }
+          - { chunk: c06, frames: "745-893" }
+          - { chunk: c07, frames: "894-1042" }
+          - { chunk: c08, frames: "1043-1191" }
+          - { chunk: c09, frames: "1192-1340" }
+          - { chunk: c10, frames: "1341-1489" }
+          - { chunk: c11, frames: "1490-1638" }
+          - { chunk: c12, frames: "1639-1781" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Chrome Headless Shell
+        run: npx remotion browser ensure
+      - name: Render chunk ${{ matrix.chunk }} frames ${{ matrix.frames }}
+        env:
+          VIDEO: 33_penjaga_bendungan
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts Main out/penjaga-bendungan-${{ matrix.chunk }}.mp4 --frames=${{ matrix.frames }} --codec=h264 --crf=16 --concurrency=4
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: penjaga-bendungan-${{ matrix.chunk }}
+          path: out/penjaga-bendungan-${{ matrix.chunk }}.mp4
+          retention-days: 7
